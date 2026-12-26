@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>philos2026</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%234F5F8C' d='M3 5h12v10H3z'/%3E%3Cpath fill='%237E4A53' d='M17 5h12v10H17z'/%3E%3Cpath fill='%234A6C5B' d='M3 17h7v10H3z'/%3E%3Cpath fill='%23776338' d='M12 17h17v10H12z'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Sofia Sans Semi Condensed";src:url(font/sofia-sans-semi-condensed-cyrillic-wght-normal.woff2) format("woff2");font-weight:1 1000;font-display:swap;unicode-range:U+0301,U+0400-045F,U+2116}
+@font-face{font-family:"Sofia Sans Semi Condensed";src:url(font/sofia-sans-semi-condensed-latin-wght-normal.woff2) format("woff2");font-weight:1 1000;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
+:root{color-scheme:light dark}
+body.lock{margin:0;background:light-dark(#fff,#15171b);color:light-dark(#1a1c20,#e9ebee);font:400 19px/1.35 "Sofia Sans Semi Condensed","Helvetica Neue",Arial,sans-serif;min-height:100dvh}
+.lock form{padding:18vh 24px 24px;max-width:620px;margin:0 auto}
+.lock h1{font-size:clamp(34px,7vw,60px);font-weight:800;line-height:1.05;margin:0 0 26px}
+.lock .r{display:flex;gap:10px;align-items:stretch}
+.lock input[type=password]{flex:1;min-width:0;height:48px;border:1px solid light-dark(#9aa1ab,#5a626d);border-radius:4px;background:none;color:inherit;font:inherit;font-size:20px;padding:0 14px}
+.lock button{height:48px;padding:0 20px;border:1px solid;border-radius:4px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.lock button:hover{background:light-dark(#1a1c20,#e9ebee);color:light-dark(#fff,#15171b)} .lock button:focus-visible{outline:2px solid;outline-offset:3px}
+.lock label.s{display:flex;gap:10px;align-items:center;margin-top:16px;min-height:44px;font-size:17px} .lock input[type=checkbox]{width:18px;height:18px;accent-color:light-dark(#1a1c20,#e9ebee);margin:0}
+.lock p{min-height:1.4em;margin:10px 0 0;font-size:17px} .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body class="lock">
+<form id="lk" hidden>
+  <h1>Введите пароль</h1>
+  <input class="vh" type="text" name="username" autocomplete="username" value="philos2026" tabindex="-1" aria-hidden="true" readonly>
+  <div class="r"><input id="pw" type="password" name="password" autocomplete="current-password" aria-label="Пароль" required autofocus><button>Открыть</button></div>
+  <label class="s"><input id="keep" type="checkbox" checked>Не спрашивать на этом устройстве</label>
+  <p id="msg" role="status"></p>
+</form>
+<noscript><p style="padding:24px">Для работы сайта нужен включённый JavaScript.</p></noscript>
+<script>
+'use strict';
+(()=>{
+const $=i=>document.getElementById(i), S=crypto.subtle, b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), te=new TextEncoder();
+const idb=(m,f)=>new Promise((ok,no)=>{const r=indexedDB.open('philos2026',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('k',m),q=f(t.objectStore('k'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)}});
+const open=async(k,buf)=>S.decrypt({name:'AES-GCM',iv:buf.subarray(0,12)},k,buf.subarray(12));
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+let K;
+const bytes=async p=>{const n=hex(await S.sign('HMAC',K.n,te.encode(p))).slice(0,24);const r=await fetch('d/'+n);if(!r.ok)throw new Error(p);
+  const z=await open(K.c,new Uint8Array(await r.arrayBuffer()));return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip')))};
+const pics={};
+const vault={json:p=>bytes(p).then(r=>r.json()),pic:p=>pics[p]||(pics[p]=bytes(p).then(r=>r.blob()).then(b=>URL.createObjectURL(new Blob([b],{type:'image/jpeg'})))),
+  forget:async()=>{try{await idb('readwrite',s=>s.clear())}catch(e){}location.replace(location.pathname)}};
+async function unlock(pass){
+  const j=await(await fetch('key.json',{cache:'no-store'})).json();
+  const pk=await S.importKey('raw',te.encode(pass.replace(/[^a-z0-9]/gi,'').toLowerCase()),'PBKDF2',false,['deriveKey']);
+  const wk=await S.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(j.salt),iterations:j.iter},pk,{name:'AES-GCM',length:256},false,['decrypt']);
+  let raw;try{raw=new Uint8Array(await open(wk,b64(j.key)))}catch(e){return null}
+  return {c:await S.importKey('raw',raw.slice(0,32),'AES-GCM',false,['decrypt']),n:await S.importKey('raw',raw.slice(32),{name:'HMAC',hash:'SHA-256'},false,['sign'])};
+}
+async function start(){
+  const a=await(await bytes('app')).json();
+  document.head.querySelector('style').remove();const st=document.createElement('style');st.textContent=a.css;document.head.append(st);
+  document.title=a.title;document.body.className='';document.body.innerHTML=a.body;window.__vault=vault;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);vault.pic(e.target.dataset.c).then(u=>e.target.src=u).catch(()=>{})}}),{rootMargin:'400px'});
+  const scan=r=>r.querySelectorAll&&r.querySelectorAll('img[data-c]:not([src])').forEach(i=>io.observe(i));
+  new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(scan))).observe(document.body,{childList:true,subtree:true});
+  const s=document.createElement('script');s.textContent=a.js;document.body.append(s);
+}
+const form=$('lk'), say=t=>$('msg').textContent=t;
+form.addEventListener('submit',async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;say('Проверяю…');
+  try{const k=await unlock($('pw').value);if(!k){say('Пароль не подошёл. Проверьте раскладку и попробуйте ещё раз.');b.disabled=false;$('pw').select();return}
+    K=k;if($('keep').checked)await idb('readwrite',s=>s.put(k,'k')).catch(()=>{});await start()}
+  catch(x){console.error(x);say('Не получилось загрузить сайт. Проверьте связь и попробуйте ещё раз.');b.disabled=false}});
+(async()=>{
+  if(!window.isSecureContext||!window.DecompressionStream){form.hidden=false;say('Этот браузер слишком старый: обновите его или откройте сайт в другом.');return}
+  try{K=await idb('readonly',s=>s.get('k'))}catch(e){}
+  if(K){try{await start();return}catch(e){console.error(e);K=null}}
+  form.hidden=false;$('pw').focus();
+})();
+})();
+</script>
+</body>
+</html>
